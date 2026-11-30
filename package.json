@@ -1,0 +1,10 @@
+{
+  "name": "tab-replay",
+  "version": "1.0.0",
+  "description": "Continuous background tab recorder with 10-second rolling pre-roll buffer and instant capture",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

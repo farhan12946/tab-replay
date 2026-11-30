@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TabReplay — Rolling Tab Capture Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>TabReplay</h1>
+          <p class="subtitle">Background Tab Rolling Buffer &amp; Retroactive Capture</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="select-group" for="lookbackSelect">
+          <span>Pre-roll Buffer</span>
+          <select id="lookbackSelect">
+            <option value="5">5 seconds</option>
+            <option value="10" selected>10 seconds</option>
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">60 seconds</option>
+          </select>
+        </label>
+
+        <button id="pipBtn" class="btn btn-ghost" type="button" title="Pop out floating always-on-top capture bar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="14" rx="2" />
+            <rect x="12" y="10" width="7" height="6" rx="1" fill="currentColor" />
+          </svg>
+          <span>Pop-out Mini Bar</span>
+        </button>
+
+        <div class="status-pill" id="statusPill" data-state="idle">
+          <span class="pill-dot"></span>
+          <span id="statusText">Idle</span>
+        </div>
+      </div>
+    </header>
+
+    <div id="compatBanner" class="banner banner-error hidden"></div>
+    <div id="toastBanner" class="banner banner-info hidden"></div>
+
+    <main class="workspace">
+      <!-- Left / Primary Stage -->
+      <section class="stage-panel">
+        <div class="monitor-frame">
+          <video id="previewVideo" autoplay muted playsinline></video>
+
+          <div id="idleOverlay" class="idle-overlay">
+            <div class="idle-card">
+              <div class="idle-icon">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="2" y="4" width="20" height="14" rx="2.5" />
+                  <path d="M8 21h8M12 18v3" />
+                  <circle cx="12" cy="11" r="2.5" fill="currentColor" />
+                </svg>
+              </div>
+              <h2>Monitor any open browser tab</h2>
+              <p>
+                Continuously buffers the past <strong id="idleLookbackLabel">10 seconds</strong> in memory—even when
+                you switch to other tabs or windows. Hit <strong>Capture</strong> anytime to start recording from
+                10 seconds ago and keep going.
+              </p>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+                <button id="startMonitorBtn" class="btn btn-primary btn-lg" type="button">
+                  Select Browser Tab to Monitor
+                </button>
+                <button id="startDemoBtn" class="btn btn-secondary btn-lg" type="button" title="Test the WebCodecs 10s rolling buffer with a live generated stream">
+                  Try Live Demo Stream
+                </button>
+              </div>
+              <p class="hint">Tip: In Chrome's picker, choose the <strong>Chrome Tab</strong> tab and enable <strong>Also share tab audio</strong> if you want sound.</p>
+            </div>
+          </div>
+
+          <div id="liveHud" class="live-hud hidden">
+            <div class="hud-left">
+              <span class="hud-badge" id="sourceBadge">Selected Tab</span>
+              <span class="hud-badge" id="resBadge">--</span>
+              <span class="hud-badge" id="audioBadge">Audio: --</span>
+            </div>
+            <div class="hud-right">
+              <span class="hud-badge" id="memBadge">RAM: 0 MB</span>
+            </div>
+          </div>
+
+          <div id="recBanner" class="rec-banner hidden">
+            <span class="rec-dot"></span>
+            <span id="recTimerText">REC • 00:10.0 (10.0s pre-roll + 0.0s live)</span>
+          </div>
+        </div>
+
+        <!-- Rolling Buffer Bar & Action Deck -->
+        <div class="control-deck">
+          <div class="buffer-meter">
+            <div class="buffer-meter-header">
+              <span id="bufferLabel">Rolling Buffer: 0.0s / 10s</span>
+              <span id="bufferReadyHint" class="muted">Select a tab to arm buffer</span>
+            </div>
+            <div class="progress-track">
+              <div id="bufferProgress" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <button id="captureBtn" class="btn btn-capture btn-lg" type="button" disabled>
+              <span class="btn-dot"></span>
+              <span id="captureBtnLabel">Capture from -10s &amp; Keep Recording</span>
+              <kbd>C</kbd>
+            </button>
+
+            <button id="stopCaptureBtn" class="btn btn-danger btn-lg hidden" type="button">
+              <span>Stop &amp; Save Recording</span>
+              <kbd>C</kbd>
+            </button>
+
+            <button id="cancelCaptureBtn" class="btn btn-ghost hidden" type="button">
+              Cancel
+            </button>
+
+            <button id="instantClipBtn" class="btn btn-secondary" type="button" disabled title="Immediately save just the past 10 seconds without stopping">
+              <span>Instant Clip (-10s)</span>
+              <kbd>S</kbd>
+            </button>
+
+            <button id="stopMonitorBtn" class="btn btn-ghost hidden" type="button">
+              Stop Sharing
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right / Captured Clips & Player -->
+      <aside class="clips-panel">
+        <div class="panel-header">
+          <h2>Captured Clips</h2>
+          <span class="count-badge" id="clipCount">0</span>
+        </div>
+
+        <div id="playerBox" class="player-box hidden">
+          <video id="clipPlayer" controls playsinline></video>
+          <div class="player-meta">
+            <div>
+              <strong id="playerTitle">Clip</strong>
+              <div id="playerDetails" class="muted"></div>
+            </div>
+            <a id="playerDownload" class="btn btn-primary btn-sm" download="tab-replay.webm">Download .webm</a>
+          </div>
+        </div>
+
+        <div id="clipsEmpty" class="clips-empty">
+          <p>No clips captured yet.</p>
+          <p class="muted">
+            Once monitoring a tab, press <strong>Capture from -10s &amp; Keep Recording</strong> to anchor a recording
+            10 seconds before your click and keep recording forward, or grab an <strong>Instant Clip</strong>.
+          </p>
+        </div>
+
+        <ul id="clipsList" class="clips-list"></ul>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
